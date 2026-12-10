@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEXUS RESPONSE – Crisis Command Center</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin="">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" crossorigin="">
+  <link rel="stylesheet" href="assets/css/nexus.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Navigation (All 20 Modules) -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-mark">NR</div>
+        <div>
+          <div class="sidebar-title">NEXUS RESPONSE</div>
+          <div class="sidebar-sub">Crisis Command Center</div>
+        </div>
+      </div>
+
+      <div class="nav-group-label">Command &amp; Monitoring</div>
+      <div class="nav-item active" data-view="overview">1. Overview</div>
+      <div class="nav-item" data-view="map">2. Live Command Map</div>
+      <div class="nav-item" data-view="incidents">3. Active Incidents <span class="badge badge-red" id="nav-badge-incidents">0</span></div>
+      <div class="nav-item" data-view="alerts">4. Emergency Alerts</div>
+      <div class="nav-item" data-view="disasters">5. Disaster Monitoring</div>
+
+      <div class="nav-group-label">Emergency Domains</div>
+      <div class="nav-item" data-view="medical">6. Medical Response</div>
+      <div class="nav-item" data-view="fire-rescue">7. Fire &amp; Rescue</div>
+      <div class="nav-item" data-view="public-safety">8. Public Safety</div>
+      <div class="nav-item" data-view="transportation">9. Transportation</div>
+      <div class="nav-item" data-view="infrastructure">10. Infrastructure</div>
+      <div class="nav-item" data-view="evacuation">11. Shelter &amp; Evacuation</div>
+      <div class="nav-item" data-view="resources">12. Resources &amp; Inventory</div>
+      <div class="nav-item" data-view="volunteers">13. Volunteers &amp; Relief</div>
+      <div class="nav-item" data-view="missing-persons">14. Missing Persons</div>
+      <div class="nav-item" data-view="cyber">15. Cyber Incident Response</div>
+
+      <div class="nav-group-label">Intelligence &amp; Governance</div>
+      <div class="nav-item" data-view="reports">16. Reports &amp; Analytics</div>
+      <div class="nav-item" data-view="data-sources">17. Data Sources</div>
+      <div class="nav-item" data-view="users">18. User &amp; Access Mgmt</div>
+      <div class="nav-item" data-view="audit">19. Audit Logs</div>
+      <div class="nav-item" data-view="settings">20. System Settings</div>
+    </aside>
+
+    <!-- Top Command Bar + Voice Control + Telemetry Strip -->
+    <header class="topbar">
+      <div class="topbar-row">
+        <form id="command-form" class="command-bar">
+          <div class="command-input-wrap">
+            <span class="command-prefix">&gt;</span>
+            <input
+              id="command-input"
+              class="command-input"
+              type="text"
+              placeholder='Enter command (e.g. "Show all active emergencies", "Find all fire incidents in Ahmedabad", "Dispatch the nearest ambulance to incident 1042")'
+              autocomplete="off"
+            >
+          </div>
+          <button type="submit" class="btn btn-primary">Execute</button>
+          <button type="button" id="btn-voice-toggle" class="voice-btn" title="Activate Voice Command">
+            Mic: Off
+          </button>
+          <select id="voice-lang" class="select" style="width:92px;" title="Voice Recognition Language">
+            <option value="en-IN">en-IN</option>
+            <option value="en-US">en-US</option>
+            <option value="en-GB">en-GB</option>
+            <option value="hi-IN">hi-IN</option>
+            <option value="gu-IN">gu-IN</option>
+          </select>
+          <label style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--text-muted);cursor:pointer;">
+            <input type="checkbox" id="voice-tts-toggle" checked> Spoken Feedback
+          </label>
+        </form>
+
+        <div style="display:flex;align-items:center;gap:8px;">
+          <input id="global-search" class="input" style="width:190px;" placeholder="Global search...">
+          <button id="btn-notifications" class="btn btn-sm">Alerts (<span id="notif-unread-count">0</span>)</button>
+          <button id="btn-new-incident" class="btn btn-danger btn-sm">+ Report Incident</button>
+        </div>
+      </div>
+
+      <!-- Recognized Voice Transcript Preview Bar -->
+      <div id="voice-transcript-bar" class="voice-transcript-banner hidden">
+        <div>
+          <span class="badge badge-blue" id="voice-status-badge">Voice Ready</span>
+          <span id="voice-transcript-text" class="mono" style="margin-left:8px;"></span>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button type="button" id="btn-voice-exec-now" class="btn btn-primary btn-sm hidden">Run Recognized Command</button>
+          <button type="button" id="btn-voice-clear" class="btn btn-sm">Clear</button>
+        </div>
+      </div>
+
+      <div class="topbar-row">
+        <div class="status-strip">
+          <span class="status-pill" id="sse-indicator"><span class="dot dot-amber"></span> SSE: Connecting</span>
+          <span class="status-pill" id="sources-freshness-pill"><span class="dot dot-amber"></span> Feeds: Checking...</span>
+          <span class="status-pill" id="selected-coords-pill">Map Ref: Not Selected</span>
+          <span class="status-pill mono" id="system-clock">--:--:-- UTC</span>
+        </div>
+        <div class="status-strip">
+          <span class="status-pill" id="user-badge">Loading user...</span>
+          <button id="btn-sync-now" class="btn btn-sm">Sync External Feeds</button>
+          <button id="btn-logout" class="btn btn-sm">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Dynamic Workspace -->
+    <main class="main-content">
+      <div id="command-result-container"></div>
+      <div id="view-container"></div>
+    </main>
+  </div>
+
+  <!-- Reusable Modal Container -->
+  <div id="modal-root" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <strong id="modal-title">Dialog</strong>
+        <button id="modal-close" class="btn btn-sm">Close</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+      <div id="modal-footer" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" crossorigin=""></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/voice.js"></script>
+  <script src="assets/js/map.js"></script>
+  <script src="assets/js/analytics.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

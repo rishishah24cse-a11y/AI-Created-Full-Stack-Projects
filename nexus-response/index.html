@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEXUS RESPONSE – Centralized Crisis Command Center</title>
+  <link rel="stylesheet" href="assets/css/nexus.css">
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-card" style="max-width: 580px;">
+      <div class="auth-brand">
+        <div class="brand-mark">NR</div>
+        <div>
+          <div style="font-size:17px;font-weight:700;">NEXUS RESPONSE</div>
+          <div class="muted" style="font-size:12px;">Centralized Crisis Command Center &amp; Emergency Coordination</div>
+        </div>
+      </div>
+      <p style="color:var(--text-secondary);margin-top:0;">
+        Enterprise real-time emergency coordination platform connecting verified external hazard feeds,
+        human-submitted incident reports, GIS command mapping, and unified Text + Voice command execution.
+      </p>
+      <div id="entry-status" class="status-pill" style="margin-bottom:16px;">
+        <span class="dot dot-amber"></span> Checking operator session status...
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a href="login.html" class="btn btn-primary">Operator Sign In</a>
+        <a href="dashboard.html" class="btn">Open Command Dashboard</a>
+      </div>
+    </div>
+  </div>
+  <script>
+    fetch('backend/api/auth.php?action=me', { credentials: 'same-origin' })
+      .then(r => r.json())
+      .then(d => {
+        if (d && d.authenticated) {
+          window.location.replace('dashboard.html');
+        } else {
+          const el = document.getElementById('entry-status');
+          el.innerHTML = '<span class="dot dot-green"></span> System Ready — Authorized Authentication Required';
+        }
+      })
+      .catch(() => {
+        const el = document.getElementById('entry-status');
+        el.innerHTML = '<span class="dot dot-red"></span> Backend API unreachable. Verify PHP &amp; MySQL service.';
+      });
+  </script>
+</body>
+</html>

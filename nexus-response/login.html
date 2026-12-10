@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Operator Authentication – NEXUS RESPONSE</title>
+  <link rel="stylesheet" href="assets/css/nexus.css">
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-mark">NR</div>
+        <div>
+          <div style="font-size:16px;font-weight:700;">NEXUS RESPONSE</div>
+          <div class="muted" style="font-size:12px;">Authorized Command Center Access</div>
+        </div>
+      </div>
+
+      <div id="auth-alert" class="cmd-result-box error hidden"></div>
+
+      <!-- Standard Login Form -->
+      <form id="login-form">
+        <div class="form-field" style="margin-bottom:12px;">
+          <label class="form-label" for="username">Username or Official Email</label>
+          <input class="input" id="username" name="username" type="text" autocomplete="username" required>
+        </div>
+        <div class="form-field" style="margin-bottom:16px;">
+          <label class="form-label" for="password">Password</label>
+          <input class="input" id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button class="btn btn-primary" type="submit" style="width:100%;">Authenticate &amp; Enter Command Center</button>
+      </form>
+
+      <!-- First-Time Super Admin Bootstrap (only shown if users table is empty) -->
+      <form id="bootstrap-form" class="hidden">
+        <div class="badge badge-amber" style="margin-bottom:10px;">Initial Platform Setup Required</div>
+        <p class="muted" style="font-size:12px;margin-top:0;">
+          No operator accounts exist in the database. Create the initial Super Administrator account.
+        </p>
+        <div class="form-field" style="margin-bottom:10px;">
+          <label class="form-label" for="init-user">Super Admin Username</label>
+          <input class="input" id="init-user" value="cmd_admin" required>
+        </div>
+        <div class="form-field" style="margin-bottom:10px;">
+          <label class="form-label" for="init-email">Official Email</label>
+          <input class="input" id="init-email" type="email" value="command.admin@nexusresponse.local" required>
+        </div>
+        <div class="form-field" style="margin-bottom:14px;">
+          <label class="form-label" for="init-pass">Password (minimum 10 characters)</label>
+          <input class="input" id="init-pass" type="password" minlength="10" required>
+        </div>
+        <button class="btn btn-success" type="submit" style="width:100%;">Initialize Database &amp; Create Super Admin</button>
+      </form>
+
+      <div class="muted" style="font-size:11px;margin-top:16px;border-top:1px solid var(--border-subtle);padding-top:12px;">
+        All login attempts, command executions, and sensitive dispatches are recorded in the immutable audit trail.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const alertBox = document.getElementById('auth-alert');
+    const loginForm = document.getElementById('login-form');
+    const bootstrapForm = document.getElementById('bootstrap-form');
+
+    function showAlert(msg, isError = true) {
+      alertBox.textContent = msg;
+      alertBox.className = 'cmd-result-box ' + (isError ? 'error' : '');
+      alertBox.classList.remove('hidden');
+    }
+
+    async function checkState() {
+      try {
+        const meRes = await fetch('backend/api/auth.php?action=me', { credentials: 'same-origin' });
+        const me = await meRes.json();
+        if (me.authenticated) {
+          window.location.replace('dashboard.html');
+          return;
+        }
+        const stRes = await fetch('backend/api/auth.php?action=setup_status');
+        const st = await stRes.json();
+        if (st.ok && !st.initialized) {
+          loginForm.classList.add('hidden');
+          bootstrapForm.classList.remove('hidden');
+        }
+      } catch (e) {
+        showAlert('Cannot reach backend database/API. Ensure MySQL and PHP server are running.');
+      }
+    }
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      alertBox.classList.add('hidden');
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+      const res = await fetch('backend/api/auth.php?action=login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ username, password })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showAlert(data.error?.message || 'Authentication failed.');
+        return;
+      }
+      window.location.replace('dashboard.html');
+    });
+
+    bootstrapForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      alertBox.classList.add('hidden');
+      const username = document.getElementById('init-user').value.trim();
+      const email = document.getElementById('init-email').value.trim();
+      const password = document.getElementById('init-pass').value;
+      const res = await fetch('backend/api/auth.php?action=bootstrap', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, email, password })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showAlert(data.error?.message || 'Setup failed.');
+        return;
+      }
+      bootstrapForm.classList.add('hidden');
+      loginForm.classList.remove('hidden');
+      document.getElementById('username').value = username;
+      showAlert('Super Administrator account initialized. Please sign in.', false);
+    });
+
+    checkState();
+  </script>
+</body>
+</html>
